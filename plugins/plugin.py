@@ -4,7 +4,7 @@ import pcbnew  # type: ignore
 
 from .thread import ProcessThread
 from .events import StatusEvent
-from .options import AUTO_FILL_OPT, AUTO_TRANSLATE_OPT, EXCLUDE_DNP_OPT, EXTEND_EDGE_CUT_OPT, ALTERNATIVE_EDGE_CUT_OPT, EXTRA_LAYERS, ALL_ACTIVE_LAYERS_OPT, ARCHIVE_NAME, OPEN_BROWSER_OPT, BACKUP_OPT
+from .options import AUTO_FILL_OPT, AUTO_TRANSLATE_OPT, EXCLUDE_DNP_OPT, EXTEND_EDGE_CUT_OPT, ALTERNATIVE_EDGE_CUT_OPT, EXTRA_LAYERS, ALL_ACTIVE_LAYERS_OPT, ARCHIVE_NAME, OPEN_BROWSER_OPT, BACKUP_OPT, LCSC_ROTATION_OPT
 from .utils import load_user_options, save_user_options, get_layer_names
 
 
@@ -34,6 +34,7 @@ class KiCadToJLCForm(wx.Frame):
             EXTEND_EDGE_CUT_OPT: False,
             ALTERNATIVE_EDGE_CUT_OPT: False,
             AUTO_TRANSLATE_OPT: True,
+            LCSC_ROTATION_OPT: False,
             AUTO_FILL_OPT: True,
             EXCLUDE_DNP_OPT: False,
             OPEN_BROWSER_OPT: True,
@@ -61,6 +62,8 @@ class KiCadToJLCForm(wx.Frame):
         self.mAlternativeEdgeCutsCheckbox.SetValue(userOptions[ALTERNATIVE_EDGE_CUT_OPT])
         self.mAutomaticTranslationCheckbox = wx.CheckBox(self, label='Apply automatic component translations')
         self.mAutomaticTranslationCheckbox.SetValue(userOptions[AUTO_TRANSLATE_OPT])
+        self.mLcscRotationCheckbox = wx.CheckBox(self, label='Resolve per-LCSC rotations from EasyEDA footprints (online)')
+        self.mLcscRotationCheckbox.SetValue(userOptions[LCSC_ROTATION_OPT])
         self.mAutomaticFillCheckbox = wx.CheckBox(self, label='Apply automatic fill for all zones')
         self.mAutomaticFillCheckbox.SetValue(userOptions[AUTO_FILL_OPT])
         self.mExcludeDnpCheckbox = wx.CheckBox(self, label='Exclude DNP components from BOM')
@@ -88,6 +91,7 @@ class KiCadToJLCForm(wx.Frame):
         boxSizer.Add(self.mExtendEdgeCutsCheckbox, 0, wx.ALL, 5)
         boxSizer.Add(self.mAlternativeEdgeCutsCheckbox, 0, wx.ALL, 5)
         boxSizer.Add(self.mAutomaticTranslationCheckbox, 0, wx.ALL, 5)
+        boxSizer.Add(self.mLcscRotationCheckbox, 0, wx.ALL, 5)
         boxSizer.Add(self.mAutomaticFillCheckbox, 0, wx.ALL, 5)
         boxSizer.Add(self.mExcludeDnpCheckbox, 0, wx.ALL, 5)
         boxSizer.Add(self.mOpenBrowserCheckbox, 0, wx.ALL, 5)
@@ -119,6 +123,7 @@ class KiCadToJLCForm(wx.Frame):
         options[EXTEND_EDGE_CUT_OPT] = self.mExtendEdgeCutsCheckbox.GetValue()
         options[ALTERNATIVE_EDGE_CUT_OPT] = self.mAlternativeEdgeCutsCheckbox.GetValue()
         options[AUTO_TRANSLATE_OPT] = self.mAutomaticTranslationCheckbox.GetValue()
+        options[LCSC_ROTATION_OPT] = self.mLcscRotationCheckbox.GetValue()
         options[AUTO_FILL_OPT] = self.mAutomaticFillCheckbox.GetValue()
         options[EXCLUDE_DNP_OPT] = self.mExcludeDnpCheckbox.GetValue()
         options[OPEN_BROWSER_OPT] = self.mOpenBrowserCheckbox.GetValue()
@@ -133,6 +138,7 @@ class KiCadToJLCForm(wx.Frame):
         self.mExtendEdgeCutsCheckbox.Hide()
         self.mAlternativeEdgeCutsCheckbox.Hide()
         self.mAutomaticTranslationCheckbox.Hide()
+        self.mLcscRotationCheckbox.Hide()
         self.mAutomaticFillCheckbox.Hide()
         self.mExcludeDnpCheckbox.Hide()
         self.mOpenBrowserCheckbox.Hide()

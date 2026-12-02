@@ -13,6 +13,7 @@ from typing import Tuple
 # Interaction with KiCad.
 import pcbnew  # type: ignore
 from .utils import duplicate_footprint, footprint_has_field, footprint_get_field, footprint_to_degrees, get_plot_plan
+from .lcsc_rotation import EasyEDARotationResolver
 
 # Application definitions.
 from .config import *
@@ -27,6 +28,7 @@ class ProcessManager:
         self.bom = []
         self.components = []
         self.__rotation_db = self.__read_rotation_db()
+        self.__lcsc_rotation_resolver = EasyEDARotationResolver()
 
     @staticmethod
     def normalize_filename(filename):
@@ -171,7 +173,7 @@ class ProcessManager:
 
         return position
 
-    def generate_tables(self, temp_dir, auto_translate, exclude_dnp):
+    def generate_tables(self, temp_dir, auto_translate, exclude_dnp, resolve_lcsc_rotations=False):
         '''Generate the data tables.'''
         if hasattr(self.board, 'GetModules'):
             footprints = list(self.board.GetModules())
@@ -232,6 +234,13 @@ class ProcessManager:
                 mid_y = (position[1] - self.board.GetDesignSettings().GetAuxOrigin()[1]) * -1.0 / 1000000.0
                 rotation = self._get_footprint_rotation(footprint)
                 rotation_offset_db = self._get_rotation_from_db(footprint_name, lib_nickname) # Try with lib_nickname if available
+                rotation_offset_lcsc = None
+                if auto_translate and resolve_lcsc_rotations:
+                    lcsc_code = self._get_mpn_from_footprint(footprint)
+                    physical_layer = 'bottom' if footprint.GetLayer() == pcbnew.B_Cu else 'top'
+                    rotation_offset_lcsc = self.__lcsc_rotation_resolver.resolve_offset(
+                        footprint, footprint_name, lcsc_code, physical_layer, rotation
+                    )
                 rotation_offset_manual = self._get_rotation_offset_from_footprint(footprint)
 
                 # position offset needs to take rotation into account
@@ -254,7 +263,7 @@ class ProcessManager:
                     rotation = (180.0 - rotation)
 
                 if auto_translate:
-                    rotation += rotation_offset_db
+                    rotation += rotation_offset_lcsc if rotation_offset_lcsc is not None else rotation_offset_db
 
                 rotation = (rotation + rotation_offset_manual) % 360.0
 
