@@ -13,6 +13,7 @@ if __name__ == '__main__':
     parser.add_argument("--user1VCut",          "-u1", action="store_true", help="Set User.1 as V-Cut layer")
     parser.add_argument("--user2AltVCut",       "-u2", action="store_true", help="Set User.2 as alternative Edge-Cut layer")
     parser.add_argument("--autoTranslate",      "-t",  action="store_true", help="Apply automatic position/rotation translations")
+    parser.add_argument("--lcscRotation",       "-lR", action="store_true", help="Resolve per-LCSC rotation offsets from EasyEDA footprint SVGs (falls back to transformations.csv)")
     parser.add_argument("--autoFill",           "-f",  action="store_true", help="Apply automatic fill for all zones")
     parser.add_argument("--excludeDNP",         "-e",  action="store_true", help="Exclude DNP components from BOM")
     parser.add_argument("--allActiveLayers",    "-aaL",action="store_true", help="Export all active layers instead of only commonly used ones")
@@ -24,6 +25,7 @@ if __name__ == '__main__':
 
     options = dict()
     options[AUTO_TRANSLATE_OPT] = args.autoTranslate
+    options[LCSC_ROTATION_OPT] = args.lcscRotation
     options[AUTO_FILL_OPT] = args.autoFill
     options[EXCLUDE_DNP_OPT] = args.excludeDNP
     options[EXTEND_EDGE_CUT_OPT] = args.user1VCut

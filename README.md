@@ -46,6 +46,7 @@ Options can be set in the dialog that appears when the plugin is invoked. They a
 ☑ __Use User.2 for an alternative Edge-Cut layer__: Use the User.2 instead of the Edge-Cut layer for the board outline in production. 
     This is useful if you need process edges or panelization during production but still want to keep the individual outline for prototyping, 3D model exports, or similar purposes.</br>
 ☑ __Apply automatic translations__: Apply known translation fixes for common components.</br>
+☑ __Resolve per-LCSC rotations from EasyEDA footprints (online)__: When enabled alongside automatic translations, queries EasyEDA's public footprint SVGs by `LCSC Part #` and performs an all-pin rigid-body alignment against the KiCad footprint to determine the exact 0°/90°/180°/270° offset per part (solving inconsistent LCSC library orientations within the same package family). Automatically falls back to `transformations.csv` when offline, when no LCSC code is set, or when no unambiguous match is found; manual `FT Rotation Offset` overrides still apply on top.</br>
 ☑ __Apply automatic fill for all zones__: Refill all zones before generation production files.</br>
 ☑ __Exclude DNP components from BOM__: Exclude components the had been set a DNP from th BOM.</br>
 ☑ __Generate Backups__: Generate Backup zip for the production files.</br>
