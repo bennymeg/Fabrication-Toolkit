@@ -1,4 +1,5 @@
 import os
+import csv
 import wx
 import pcbnew  # type: ignore
 import shutil
@@ -12,6 +13,113 @@ from .process import ProcessManager
 from .config import *
 from .options import *
 from .utils import print_cli_progress_bar
+
+
+def get_qty_multipliers(board):
+    """Read custom Qty / BOM_Qty fields from PCB footprints (case-insensitive).
+
+    Supports components that use a single schematic symbol and combined PCB
+    footprint (such as a 20 mm fuse holder consisting of two separate clips)
+    where multiple identical physical parts must be ordered and assembled.
+    """
+    multipliers = {}
+    for fp in board.GetFootprints():
+        ref = fp.GetReference().strip()
+        qty_str = ""
+
+        # 1. KiCad 9 GetFieldText() lookup
+        if hasattr(fp, "GetFieldText"):
+            for name in ("Qty", "QTY", "qty", "BOM_Qty", "BOM_QTY"):
+                try:
+                    val = fp.GetFieldText(name).strip()
+                    if val:
+                        qty_str = val
+                        break
+                except Exception:
+                    pass
+
+        # 2. KiCad 9 GetProperties() dictionary fallback
+        if not qty_str and hasattr(fp, "GetProperties"):
+            try:
+                for k, v in fp.GetProperties().items():
+                    if str(k).strip().upper() in ("QTY", "BOM_QTY"):
+                        qty_str = str(v).strip()
+                        break
+            except Exception:
+                pass
+
+        # 3. Legacy / SWIG GetFields() fallback
+        if not qty_str and hasattr(fp, "GetFields"):
+            try:
+                for field in fp.GetFields():
+                    if field.GetName().strip().upper() in ("QTY", "BOM_QTY"):
+                        qty_str = field.GetText().strip()
+                        break
+            except Exception:
+                pass
+
+        if qty_str.isdigit() and int(qty_str) > 1:
+            multipliers[ref] = int(qty_str)
+
+    return multipliers
+
+
+def fix_multi_part_bom(temp_dir, board):
+    """Expand designators (e.g. F1 -> F1_1, F1_2) and update quantities in both
+    the BOM CSV and designators file for footprints with Qty / BOM_Qty > 1.
+    """
+    multipliers = get_qty_multipliers(board)
+    if not multipliers:
+        return
+
+    # Expand designators and multiply quantity in bom.csv
+    bom_path = os.path.join(temp_dir, bomFileName)
+    if os.path.exists(bom_path):
+        rows = []
+        with open(bom_path, newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f)
+            fieldnames = reader.fieldnames
+            des_col = fieldnames[0]  # Targets 'Designator' safely even with BOM/header variations
+            for row in reader:
+                refs = [r.strip() for r in row[des_col].split(",") if r.strip()]
+                expanded = []
+                for r in refs:
+                    qty = multipliers.get(r, 1)
+                    if qty > 1:
+                        expanded.extend([f"{r}_{i}" for i in range(1, qty + 1)])
+                    else:
+                        expanded.append(r)
+                row[des_col] = ", ".join(expanded)
+                if "Quantity" in row:
+                    row["Quantity"] = str(len(expanded))
+                rows.append(row)
+
+        with open(bom_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+
+    # Keep designators.csv synchronized with the expanded BOM designators (F1:1 -> F1_1:1, F1_2:1)
+    designators_path = os.path.join(temp_dir, designatorsFileName)
+    if os.path.exists(designators_path):
+        new_lines = []
+        with open(designators_path, "r", encoding="utf-8-sig") as f:
+            for line in f:
+                stripped = line.strip()
+                if ":" in stripped:
+                    ref_part, count_part = stripped.split(":", 1)
+                    ref = ref_part.strip()
+                    qty = multipliers.get(ref, 1)
+                    if qty > 1:
+                        for i in range(1, qty + 1):
+                            new_lines.append(f"{ref}_{i}:{count_part}\n")
+                    else:
+                        new_lines.append(line)
+                else:
+                    new_lines.append(line)
+
+        with open(designators_path, "w", encoding="utf-8") as f:
+            f.writelines(new_lines)
 
 
 class ProcessThread(Thread):
@@ -103,9 +211,10 @@ class ProcessThread(Thread):
             self.progress(60)
             self.process_manager.generate_positions(temp_dir)
 
-            # generate BOM file
+            # generate BOM file and apply any custom Qty / BOM_Qty multipliers
             self.progress(70)
             self.process_manager.generate_bom(temp_dir)
+            fix_multi_part_bom(temp_dir, self.process_manager.board)
 
             # generate production archive
             self.progress(85)
