@@ -4,10 +4,22 @@ import wx
 from kipy import KiCad
 
 # Support running directly as an IPC plugin entrypoint (python plugin.py)
-# as well as imported as part of the `plugins` package.
+# regardless of the installed directory name (e.g. Fabrication-Toolkit).
 if __package__ in (None, ""):
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    __package__ = "plugins"
+    import importlib.util
+
+    _pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    _pkg_name = "fabrication_toolkit"
+    if _pkg_name not in sys.modules:
+        _spec = importlib.util.spec_from_file_location(
+            _pkg_name,
+            os.path.join(_pkg_dir, "__init__.py"),
+            submodule_search_locations=[_pkg_dir],
+        )
+        _mod = importlib.util.module_from_spec(_spec)
+        sys.modules[_pkg_name] = _mod
+        _spec.loader.exec_module(_mod)
+    __package__ = _pkg_name
 
 from .thread import ProcessThread
 from .events import StatusEvent
