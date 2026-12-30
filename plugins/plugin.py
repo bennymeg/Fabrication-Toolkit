@@ -1,16 +1,46 @@
 import os
+import sys
 import wx
-import pcbnew  # type: ignore
+from kipy import KiCad
+
+# Support running directly as an IPC plugin entrypoint (python plugin.py)
+# regardless of the installed directory name (e.g. Fabrication-Toolkit).
+if __package__ in (None, ""):
+    import importlib.util
+
+    _pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    _pkg_name = "fabrication_toolkit"
+    if _pkg_name not in sys.modules:
+        _spec = importlib.util.spec_from_file_location(
+            _pkg_name,
+            os.path.join(_pkg_dir, "__init__.py"),
+            submodule_search_locations=[_pkg_dir],
+        )
+        _mod = importlib.util.module_from_spec(_spec)
+        sys.modules[_pkg_name] = _mod
+        _spec.loader.exec_module(_mod)
+    __package__ = _pkg_name
 
 from .thread import ProcessThread
 from .events import StatusEvent
-from .options import AUTO_FILL_OPT, AUTO_TRANSLATE_OPT, EXCLUDE_DNP_OPT, EXTEND_EDGE_CUT_OPT, ALTERNATIVE_EDGE_CUT_OPT, EXTRA_LAYERS, ALL_ACTIVE_LAYERS_OPT, ARCHIVE_NAME, OPEN_BROWSER_OPT, BACKUP_OPT
+from .options import (
+    AUTO_FILL_OPT,
+    AUTO_TRANSLATE_OPT,
+    EXCLUDE_DNP_OPT,
+    EXTEND_EDGE_CUT_OPT,
+    ALTERNATIVE_EDGE_CUT_OPT,
+    EXTRA_LAYERS,
+    ALL_ACTIVE_LAYERS_OPT,
+    ARCHIVE_NAME,
+    OPEN_BROWSER_OPT,
+    BACKUP_OPT,
+)
 from .utils import load_user_options, save_user_options, get_layer_names
 
 
-# WX GUI form that show the plugin progress
-class KiCadToJLCForm(wx.Frame):
-    def __init__(self):
+# WX GUI form that shows the plugin progress
+class KiCadToJLCForm(wx.Dialog):
+    def __init__(self, kicad, board):
         wx.Dialog.__init__(
             self,
             None,
@@ -18,16 +48,19 @@ class KiCadToJLCForm(wx.Frame):
             title=u"Fabrication Toolkit",
             pos=wx.DefaultPosition,
             size=wx.DefaultSize,
-            style=wx.DEFAULT_DIALOG_STYLE)
+            style=wx.DEFAULT_DIALOG_STYLE,
+        )
 
-        # self.app = wx.PySimpleApp()
+        self.kicad = kicad
+        self.board = board
+
         icon = wx.Icon(os.path.join(os.path.dirname(__file__), 'icon.png'))
         self.SetIcon(icon)
         self.SetBackgroundColour(wx.LIGHT_GREY)
 
         self.SetSizeHints(wx.Size(600, 100), wx.DefaultSize)
 
-        userOptions = load_user_options({
+        userOptions = load_user_options(self.board, {
             EXTRA_LAYERS: "",
             ALL_ACTIVE_LAYERS_OPT: False,
             ARCHIVE_NAME: "",
@@ -41,9 +74,8 @@ class KiCadToJLCForm(wx.Frame):
         })
 
         self.mOptionsLabel = wx.StaticText(self, label='Options:')
-        # self.mOptionsSeparator = wx.StaticLine(self)
 
-        layers = get_layer_names(pcbnew.GetBoard())
+        layers = get_layer_names(self.board)
         self.mAdditionalLayersControl = wx.TextCtrl(self, size=wx.Size(600, 50))
         self.mAdditionalLayersControl.Hint = "Additional layers (comma-separated) [optional]"
         self.mAdditionalLayersControl.AutoComplete(layers)
@@ -71,7 +103,8 @@ class KiCadToJLCForm(wx.Frame):
         self.mBackupCheckbox.SetValue(userOptions[BACKUP_OPT])
 
         self.mGaugeStatus = wx.Gauge(
-            self, wx.ID_ANY, 100, wx.DefaultPosition, wx.Size(600, 20), wx.GA_HORIZONTAL)
+            self, wx.ID_ANY, 100, wx.DefaultPosition, wx.Size(600, 20), wx.GA_HORIZONTAL
+        )
         self.mGaugeStatus.SetValue(0)
         self.mGaugeStatus.Hide()
 
@@ -81,7 +114,6 @@ class KiCadToJLCForm(wx.Frame):
         boxSizer = wx.BoxSizer(wx.VERTICAL)
 
         boxSizer.Add(self.mOptionsLabel, 0, wx.ALL, 5)
-        # boxSizer.Add(self.mOptionsSeparator, 0, wx.ALL, 5)
         boxSizer.Add(self.mArchiveNameControl, 0, wx.ALL, 5)
         boxSizer.Add(self.mAdditionalLayersControl, 0, wx.ALL, 5)
         boxSizer.Add(self.mAllActiveLayersCheckbox, 0, wx.ALL, 5)
@@ -124,7 +156,10 @@ class KiCadToJLCForm(wx.Frame):
         options[OPEN_BROWSER_OPT] = self.mOpenBrowserCheckbox.GetValue()
         options[BACKUP_OPT] = self.mBackupCheckbox.GetValue()
 
-        save_user_options(options)
+        try:
+            save_user_options(self.board, options)
+        except Exception:
+            wx.MessageBox("Error saving user options", "Error", wx.OK | wx.ICON_ERROR)
 
         self.mOptionsLabel.Hide()
         self.mArchiveNameControl.Hide()
@@ -144,27 +179,34 @@ class KiCadToJLCForm(wx.Frame):
         self.SetTitle('Fabrication Toolkit (Processing...)')
 
         StatusEvent.invoke(self, self.updateDisplay)
-        ProcessThread(self, options, openBrowser=options[OPEN_BROWSER_OPT])
+        ProcessThread(self, options, kicad=self.kicad, board=self.board, openBrowser=options[OPEN_BROWSER_OPT])
 
     def updateDisplay(self, status):
         if status.data == -1:
             self.SetTitle('Fabrication Toolkit (Done!)')
-            pcbnew.Refresh()
             self.Destroy()
         else:
             self.mGaugeStatus.SetValue(int(status.data))
 
 
-# Plugin definition
-class Plugin(pcbnew.ActionPlugin):
-    def __init__(self):
-        self.name = "Fabrication Toolkit"
-        self.category = "Manufacturing"
-        self.description = "Toolkit for automating PCB fabrication process with KiCad and JLC PCB"
-        self.pcbnew_icon_support = hasattr(self, "show_toolbar_button")
-        self.show_toolbar_button = True
-        self.icon_file_name = os.path.join(os.path.dirname(__file__), 'icon.png')
-        self.dark_icon_file_name = os.path.join(os.path.dirname(__file__), 'icon.png')
+def main():
+    app = wx.App(False)
+    try:
+        kicad = KiCad()
+        board = kicad.get_board()
+    except Exception as e:
+        wx.MessageBox(
+            f"Could not connect to KiCad IPC API:\n{e}\n\n"
+            "Make sure KiCad API is enabled in Preferences -> Plugins.",
+            "Fabrication Toolkit - Connection Error",
+            wx.OK | wx.ICON_ERROR,
+        )
+        sys.exit(1)
 
-    def Run(self):
-        KiCadToJLCForm().Show()
+    dialog = KiCadToJLCForm(kicad, board)
+    dialog.Show()
+    app.MainLoop()
+
+
+if __name__ == "__main__":
+    main()

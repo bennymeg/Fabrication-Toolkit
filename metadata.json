@@ -1,5 +1,5 @@
 {
-    "$schema": "https://go.kicad.org/pcm/schemas/v1",
+    "$schema": "https://go.kicad.org/pcm/schemas/v2",
     "name": "Fabrication Toolkit",
     "description": "JLC PCB fabrication toolkit",
     "description_full": "Toolkit for automating PCB fabrication process with KiCad and JLC PCB. \n\n Features: \n\u2022 Generates gerber files in correct format for production. \n\u2022 Generates BOM file in correct format for production. \n\u2022 Generates Pick and Place file in correct format for assembly. \n\u2022 Automatic and manual component translations. \n\u2022 Many more unique additional features. \n\u2665 https://github.com/sponsors/bennymeg",
@@ -30,9 +30,10 @@
     ],
     "versions": [
         {
-            "version": "5.3.1",
+            "version": "6.0.0",
             "status": "stable",
-            "kicad_version": "6.00"
+            "runtime": "ipc",
+            "kicad_version": "11.0"
         }
     ]
 }
