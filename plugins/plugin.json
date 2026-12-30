@@ -1,0 +1,27 @@
+{
+    "$schema": "https://go.kicad.org/api/schemas/v1",
+    "identifier": "com.github.bennymeg.JLC-Plugin-for-KiCad",
+    "name": "Fabrication Toolkit",
+    "description": "Toolkit for automating PCB fabrication process with KiCad and JLC PCB",
+    "runtime": {
+        "type": "python"
+    },
+    "actions": [
+        {
+            "identifier": "generate-fabrication-files",
+            "name": "Fabrication Toolkit",
+            "description": "Generate JLCPCB fabrication files (Gerbers, drill, BOM, pick-and-place)",
+            "show-button": true,
+            "scopes": [
+                "pcb"
+            ],
+            "entrypoint": "plugin.py",
+            "icons-light": [
+                "icon.png"
+            ],
+            "icons-dark": [
+                "icon.png"
+            ]
+        }
+    ]
+}
